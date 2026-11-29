@@ -1,0 +1,164 @@
+spec:
+  inputs:
+    job_name:
+      type: string
+      default: 'static-seo-audit'
+      description: 'Name of the generated GitLab CI/CD SEO audit job.'
+    stage:
+      type: string
+      default: 'test'
+      description: 'Pipeline stage for the SEO audit job.'
+    image:
+      type: string
+      default: 'node:22-alpine'
+      description: 'Container image with Node.js >= 18.'
+    version:
+      type: string
+      default: '1.0.0'
+      description: 'npm package version of static-seo-audit to run via npx when bin_path is empty.'
+    bin_path:
+      type: string
+      default: ''
+      description: 'Optional local path to bin/static-seo-audit.mjs (bypasses npx when set).'
+    dist_dir:
+      type: string
+      default: './dist'
+      description: 'Path to the built static site directory to audit.'
+    ignore:
+      type: string
+      default: '404.html'
+      description: 'Comma-separated paths, basenames, prefixes, or globs to exclude.'
+    single_h1:
+      type: boolean
+      default: true
+      description: 'Require exactly one <h1> element per page.'
+    heading_order:
+      type: boolean
+      default: true
+      description: 'Disallow skipped heading levels.'
+    og:
+      type: boolean
+      default: true
+      description: 'Require non-empty og:title, og:description, and og:image tags.'
+    require_og_url:
+      type: boolean
+      default: false
+      description: 'Also require a non-empty og:url meta tag.'
+    canonical:
+      type: boolean
+      default: true
+      description: 'Require a non-empty <link rel="canonical"> tag.'
+    img_alt:
+      type: boolean
+      default: true
+      description: 'Require an alt attribute on every <img> element.'
+    jsonld:
+      type: boolean
+      default: true
+      description: 'Require valid Schema.org JSON-LD structured data on every page.'
+    require_robots:
+      type: boolean
+      default: false
+      description: 'Require robots.txt in dist_dir.'
+    require_sitemap:
+      type: boolean
+      default: false
+      description: 'Require Sitemap: directive in robots.txt and a sitemap XML file in dist_dir.'
+    require_llms:
+      type: boolean
+      default: false
+      description: 'Require /llms.txt directive in robots.txt and llms.txt in dist_dir.'
+    schema_rules:
+      type: string
+      default: ''
+      description: 'Newline-separated <regex>=<Type1,Type2> rules enforcing Schema.org @types.'
+    json:
+      type: boolean
+      default: false
+      description: 'Print machine-readable JSON output to stdout.'
+---
+"$[[ inputs.job_name ]]":
+  stage: "$[[ inputs.stage ]]"
+  image: "$[[ inputs.image ]]"
+  variables:
+    AUDIT_VERSION: "$[[ inputs.version ]]"
+    BIN_PATH: "$[[ inputs.bin_path ]]"
+    DIST_DIR: "$[[ inputs.dist_dir ]]"
+    IGNORE: "$[[ inputs.ignore ]]"
+    INPUT_SINGLE_H1: "$[[ inputs.single_h1 ]]"
+    INPUT_HEADING_ORDER: "$[[ inputs.heading_order ]]"
+    INPUT_OG: "$[[ inputs.og ]]"
+    INPUT_REQUIRE_OG_URL: "$[[ inputs.require_og_url ]]"
+    INPUT_CANONICAL: "$[[ inputs.canonical ]]"
+    INPUT_IMG_ALT: "$[[ inputs.img_alt ]]"
+    INPUT_JSONLD: "$[[ inputs.jsonld ]]"
+    INPUT_REQUIRE_ROBOTS: "$[[ inputs.require_robots ]]"
+    INPUT_REQUIRE_SITEMAP: "$[[ inputs.require_sitemap ]]"
+    INPUT_REQUIRE_LLMS: "$[[ inputs.require_llms ]]"
+    SCHEMA_RULES: "$[[ inputs.schema_rules ]]"
+    INPUT_JSON: "$[[ inputs.json ]]"
+  script:
+    - |
+      is_true() {
+        case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
+          true|1|yes) return 0 ;;
+          *) return 1 ;;
+        esac
+      }
+
+      set -- --dist "${DIST_DIR:-./dist}" --ignore "${IGNORE:-}"
+
+      if ! is_true "${INPUT_SINGLE_H1:-true}"; then
+        set -- "$@" --no-single-h1
+      fi
+      if ! is_true "${INPUT_HEADING_ORDER:-true}"; then
+        set -- "$@" --no-heading-order
+      fi
+      if ! is_true "${INPUT_OG:-true}"; then
+        set -- "$@" --no-og
+      fi
+      if is_true "${INPUT_REQUIRE_OG_URL:-false}"; then
+        set -- "$@" --require-og-url
+      fi
+      if ! is_true "${INPUT_CANONICAL:-true}"; then
+        set -- "$@" --no-canonical
+      fi
+      if ! is_true "${INPUT_IMG_ALT:-true}"; then
+        set -- "$@" --no-img-alt
+      fi
+      if ! is_true "${INPUT_JSONLD:-true}"; then
+        set -- "$@" --no-jsonld
+      fi
+      if is_true "${INPUT_REQUIRE_ROBOTS:-false}"; then
+        set -- "$@" --require-robots
+      fi
+      if is_true "${INPUT_REQUIRE_SITEMAP:-false}"; then
+        set -- "$@" --require-sitemap
+      fi
+      if is_true "${INPUT_REQUIRE_LLMS:-false}"; then
+        set -- "$@" --require-llms
+      fi
+      if is_true "${INPUT_JSON:-false}"; then
+        set -- "$@" --json
+      fi
+
+      if [ -n "${SCHEMA_RULES:-}" ]; then
+        set -f
+        old_ifs="$IFS"
+        IFS='
+      '
+        for rule in $SCHEMA_RULES; do
+          rule_trimmed="$(printf '%s' "$rule" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          if [ -n "$rule_trimmed" ]; then
+            set -- "$@" --schema-rule "$rule_trimmed"
+          fi
+        done
+        IFS="$old_ifs"
+        set +f
+      fi
+
+      if [ -n "${BIN_PATH:-}" ]; then
+        node "$BIN_PATH" "$@"
+      else
+        npx --yes "static-seo-audit@${AUDIT_VERSION}" "$@"
+      fi

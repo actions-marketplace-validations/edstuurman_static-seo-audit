@@ -1,0 +1,140 @@
+name: 'Static SEO Audit'
+description: 'Zero-dependency static site HTML auditor for heading hierarchy, meta tags, canonicals, Open Graph, image alt text, and Schema.org JSON-LD.'
+author: 'Edouard Stuurman'
+
+branding:
+  icon: 'search'
+  color: 'green'
+
+inputs:
+  dist-dir:
+    description: 'Path to the built static site directory to audit.'
+    required: false
+    default: './dist'
+  ignore:
+    description: 'Comma-separated paths, basenames, prefixes, or globs to exclude from auditing.'
+    required: false
+    default: '404.html'
+  single-h1:
+    description: 'Require exactly one <h1> element per page.'
+    required: false
+    default: 'true'
+  heading-order:
+    description: 'Disallow skipped heading levels (e.g. <h1> directly followed by <h3>).'
+    required: false
+    default: 'true'
+  og:
+    description: 'Require non-empty og:title, og:description, and og:image meta tags.'
+    required: false
+    default: 'true'
+  require-og-url:
+    description: 'Also require a non-empty og:url meta tag when Open Graph checks are enabled.'
+    required: false
+    default: 'false'
+  canonical:
+    description: 'Require a non-empty <link rel="canonical"> tag.'
+    required: false
+    default: 'true'
+  img-alt:
+    description: 'Require an alt attribute on every <img> element (empty alt="" allowed).'
+    required: false
+    default: 'true'
+  jsonld:
+    description: 'Require valid Schema.org JSON-LD structured data on every page.'
+    required: false
+    default: 'true'
+  require-robots:
+    description: 'Require robots.txt in dist-dir.'
+    required: false
+    default: 'false'
+  require-sitemap:
+    description: 'Require Sitemap: directive in robots.txt and a sitemap XML file in dist-dir.'
+    required: false
+    default: 'false'
+  require-llms:
+    description: 'Require /llms.txt directive in robots.txt and llms.txt in dist-dir.'
+    required: false
+    default: 'false'
+  schema-rules:
+    description: 'Newline-separated <regex>=<Type1,Type2> rules enforcing Schema.org @types by relative path.'
+    required: false
+    default: ''
+  json:
+    description: 'Print machine-readable JSON output to stdout.'
+    required: false
+    default: 'false'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Run static SEO audit
+      shell: bash
+      env:
+        INPUT_DIST_DIR: ${{ inputs.dist-dir }}
+        INPUT_IGNORE: ${{ inputs.ignore }}
+        INPUT_SINGLE_H1: ${{ inputs.single-h1 }}
+        INPUT_HEADING_ORDER: ${{ inputs.heading-order }}
+        INPUT_OG: ${{ inputs.og }}
+        INPUT_REQUIRE_OG_URL: ${{ inputs.require-og-url }}
+        INPUT_CANONICAL: ${{ inputs.canonical }}
+        INPUT_IMG_ALT: ${{ inputs.img-alt }}
+        INPUT_JSONLD: ${{ inputs.jsonld }}
+        INPUT_REQUIRE_ROBOTS: ${{ inputs.require-robots }}
+        INPUT_REQUIRE_SITEMAP: ${{ inputs.require-sitemap }}
+        INPUT_REQUIRE_LLMS: ${{ inputs.require-llms }}
+        INPUT_SCHEMA_RULES: ${{ inputs.schema-rules }}
+        INPUT_JSON: ${{ inputs.json }}
+      run: |
+        is_true() {
+          case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
+            true|1|yes) return 0 ;;
+            *) return 1 ;;
+          esac
+        }
+
+        ARGS=(--dist "${INPUT_DIST_DIR:-./dist}" --ignore "${INPUT_IGNORE:-}")
+
+        if ! is_true "${INPUT_SINGLE_H1:-true}"; then
+          ARGS+=(--no-single-h1)
+        fi
+        if ! is_true "${INPUT_HEADING_ORDER:-true}"; then
+          ARGS+=(--no-heading-order)
+        fi
+        if ! is_true "${INPUT_OG:-true}"; then
+          ARGS+=(--no-og)
+        fi
+        if is_true "${INPUT_REQUIRE_OG_URL:-false}"; then
+          ARGS+=(--require-og-url)
+        fi
+        if ! is_true "${INPUT_CANONICAL:-true}"; then
+          ARGS+=(--no-canonical)
+        fi
+        if ! is_true "${INPUT_IMG_ALT:-true}"; then
+          ARGS+=(--no-img-alt)
+        fi
+        if ! is_true "${INPUT_JSONLD:-true}"; then
+          ARGS+=(--no-jsonld)
+        fi
+        if is_true "${INPUT_REQUIRE_ROBOTS:-false}"; then
+          ARGS+=(--require-robots)
+        fi
+        if is_true "${INPUT_REQUIRE_SITEMAP:-false}"; then
+          ARGS+=(--require-sitemap)
+        fi
+        if is_true "${INPUT_REQUIRE_LLMS:-false}"; then
+          ARGS+=(--require-llms)
+        fi
+        if is_true "${INPUT_JSON:-false}"; then
+          ARGS+=(--json)
+        fi
+
+        if [ -n "${INPUT_SCHEMA_RULES:-}" ]; then
+          while IFS= read -r rule || [ -n "$rule" ]; do
+            rule_trimmed="$(printf '%s' "$rule" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+            if [ -n "$rule_trimmed" ]; then
+              ARGS+=(--schema-rule "$rule_trimmed")
+            fi
+          done <<< "$INPUT_SCHEMA_RULES"
+        fi
+
+        exec node "${{ github.action_path }}/bin/static-seo-audit.mjs" "${ARGS[@]}"

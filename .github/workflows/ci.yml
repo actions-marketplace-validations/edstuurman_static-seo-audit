@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [18, 20, 22]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Run unit & CLI tests
+        run: npm test
+
+  action-smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Create static site fixture
+        run: |
+          mkdir -p site-dist
+          cat <<'EOF' > site-dist/index.html
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8" />
+            <title>Example Static Site</title>
+            <meta name="description" content="Sample static site fixture for SEO audit." />
+            <link rel="canonical" href="https://example.com/" />
+            <meta property="og:title" content="Example Static Site" />
+            <meta property="og:description" content="Sample static site fixture for SEO audit." />
+            <meta property="og:image" content="https://example.com/og.jpg" />
+            <meta property="og:url" content="https://example.com/" />
+            <script type="application/ld+json">
+              {
+                "@context": "https://schema.org",
+                "@type": "WebSite",
+                "name": "Example Static Site",
+                "url": "https://example.com/"
+              }
+            </script>
+          </head>
+          <body>
+            <h1>Example Static Site</h1>
+            <h2>Overview</h2>
+            <img src="/hero.jpg" alt="Hero banner" />
+          </body>
+          </html>
+          EOF
+          printf 'User-agent: *\nAllow: /\nSitemap: https://example.com/sitemap.xml\n# LLM context: https://example.com/llms.txt\n' > site-dist/robots.txt
+          printf '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.com/</loc></url></urlset>\n' > site-dist/sitemap.xml
+          printf '# Example Static Site\n' > site-dist/llms.txt
+
+      - name: Run composite GitHub Action
+        uses: ./
+        with:
+          dist-dir: ./site-dist
+          require-og-url: 'true'
+          require-robots: 'true'
+          require-sitemap: 'true'
+          require-llms: 'true'
+          schema-rules: |
+            ^index\.html$=WebSite

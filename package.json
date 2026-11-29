@@ -1,0 +1,54 @@
+{
+  "name": "static-seo-audit",
+  "version": "1.0.0",
+  "description": "Zero-dependency static site SEO, heading hierarchy, Open Graph, and Schema.org JSON-LD auditor for CI/CD pipelines.",
+  "type": "module",
+  "license": "MIT",
+  "author": {
+    "name": "Ed Stuurman",
+    "url": "https://www.stuurman.com"
+  },
+  "homepage": "https://github.com/edstuurman/static-seo-audit#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/edstuurman/static-seo-audit.git"
+  },
+  "bugs": {
+    "url": "https://github.com/edstuurman/static-seo-audit/issues"
+  },
+  "keywords": [
+    "seo",
+    "audit",
+    "static-site",
+    "astro",
+    "html",
+    "json-ld",
+    "schema-org",
+    "open-graph",
+    "github-action",
+    "gitlab-ci",
+    "cli",
+    "zero-dependency"
+  ],
+  "bin": {
+    "static-seo-audit": "bin/static-seo-audit.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js"
+    }
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}
