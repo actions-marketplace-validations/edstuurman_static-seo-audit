@@ -1,5 +1,5 @@
 name: 'Static SEO Audit'
-description: 'Zero-dependency static site HTML auditor for heading hierarchy, meta tags, canonicals, Open Graph, image alt text, and Schema.org JSON-LD.'
+description: 'Zero-dependency static HTML SEO auditor for headings, meta tags, canonicals, Open Graph, image alt, and JSON-LD.'
 author: 'Edouard Stuurman'
 
 branding:
